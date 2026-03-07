@@ -1,0 +1,43 @@
+<resources>
+    <string name="app_name">ЯйцеТаймер</string>
+
+    <!-- Presets -->
+    <string name="preset_raw">Сырое яйцо</string>
+    <string name="preset_very_soft">Очень всмятку</string>
+    <string name="preset_soft">Всмятку</string>
+    <string name="preset_medium_soft">В мешочек</string>
+    <string name="preset_medium">Средне-мягкий</string>
+    <string name="preset_medium_hard">Средний</string>
+    <string name="preset_hard_soft">Почти вкрутую</string>
+    <string name="preset_hard">Вкрутую</string>
+    <string name="preset_overcooked">Переваренное</string>
+
+    <!-- Sizes -->
+    <string name="size_cb">СВ</string>
+    <string name="size_c0">С0</string>
+    <string name="size_c1">С1</string>
+    <string name="size_c2">С2</string>
+    <string name="size_c3">С3</string>
+
+    <!-- Temperatures -->
+    <string name="temp_fridge">Из холодильника 8°C</string>
+    <string name="temp_room">Комнатная</string>
+
+    <!-- UI -->
+    <string name="start">Старт</string>
+    <string name="pause">Пауза</string>
+    <string name="reset">Сброс</string>
+    <string name="add_30s">+30 сек</string>
+    <string name="minus_30s">-30 сек</string>
+    <string name="settings">Настройки</string>
+    <string name="history">История</string>
+    <string name="egg_state">Степень варки</string>
+    <string name="egg_category">Категория яйца</string>
+    <string name="egg_temperature">Температура</string>
+
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_system">Системная</string>
+
+    <string name="hint_boil_time">Время варки засекать после закипания, яйца из холодильника класть в холодную воду, комнатной температуры - можно в кипящую.</string>
+</resources>
