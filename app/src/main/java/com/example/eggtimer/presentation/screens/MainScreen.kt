@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,20 +18,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,7 +46,10 @@ import com.example.eggtimer.domain.models.TimerState
 import com.example.eggtimer.presentation.MainViewModel
 import com.example.eggtimer.services.TimerService
 import com.example.eggtimer.ui.theme.*
-import com.example.eggtimer.ui.theme.NunitoFontFamily
+
+// ──────────────────────────────────────────────
+// Main Screen
+// ──────────────────────────────────────────────
 
 @Composable
 fun MainScreen(
@@ -60,7 +59,7 @@ fun MainScreen(
     val timerState by viewModel.timerState.collectAsState()
     val currentPreset by viewModel.currentPreset.collectAsState()
     var selectedPreset by remember { mutableStateOf(BoilPreset.MEDIUM_SOFT) }
-    
+
     val eggSize by viewModel.selectedSize.collectAsState()
     val temp by viewModel.selectedTemperature.collectAsState()
     val soundEnabled by viewModel.isSoundEnabled.collectAsState()
@@ -83,7 +82,6 @@ fun MainScreen(
         TimerState.Idle -> totalTime
     }
     val elapsedTime = totalTime - remTime
-
     val currentProgress = if (totalTime > 0) elapsedTime.toFloat() / totalTime else 0f
     val targetPreset = if (isIdle) selectedPreset else (currentPreset ?: selectedPreset)
     val displayImagePreset = if (isIdle || timerState is TimerState.Finished) {
@@ -91,234 +89,80 @@ fun MainScreen(
     } else {
         getCurrentStateForProgress(currentProgress, targetPreset)
     }
-    
-    Log.d("EggTimer", "elapsed=$elapsedTime total=$totalTime rem=$remTime state=${timerState::class.simpleName} displayImage=$displayImagePreset target=$targetPreset")
 
+    val isFinished = timerState is TimerState.Finished
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundCream)
             .verticalScroll(rememberScrollState())
-            .padding(top = 36.dp, bottom = 16.dp)
-            .padding(horizontal = 20.dp),
+            .statusBarsPadding()
+            .padding(top = 16.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // App Bar Area (Logo + Title + Settings)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo_emp),
-                    contentDescription = "Logo",
-                    modifier = Modifier.height(120.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(style = SpanStyle(color = OrangePrimary)) {
-                            append("Яйце")
-                        }
-                        withStyle(style = SpanStyle(color = TextDarkGray)) {
-                            append("Таймер")
-                        }
-                    },
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = NunitoFontFamily,
-                    letterSpacing = (-1).sp
-                )
-            }
-            
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .shadow(elevation = 4.dp, shape = CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable { viewModel.toggleSound(!soundEnabled) },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = if (soundEnabled) painterResource(R.drawable.ic_volume_up) else painterResource(R.drawable.ic_volume_off),
-                    contentDescription = if (soundEnabled) "Sound On" else "Sound Off",
-                    tint = if (soundEnabled) OrangePrimary else TextLightGray,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Timer Circle Area
-        val progress = if (totalTime > 0) remTime.toFloat() / totalTime else 1f
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            contentAlignment = Alignment.Center
-        ) {
-            // Background shadow/glow for the circle
-            Box(modifier = Modifier
-                .fillMaxSize(0.95f)
-                .shadow(elevation = 24.dp, shape = CircleShape, spotColor = OrangePrimary.copy(alpha = 0.5f))
-                .clip(CircleShape)
-                .background(Color.White)
-            )
-
-            // Circular Progress
-            val animatedProgress by animateFloatAsState(
-                targetValue = progress,
-                animationSpec = tween(1000, easing = LinearOutSlowInEasing),
-                label = "progress"
-            )
-
-            Canvas(modifier = Modifier.fillMaxSize(0.9f)) {
-                // Bottom half-arc (from 0° to 180° = bottom semicircle)
-                drawArc(
-                    color = ProgressTrack,
-                    startAngle = 0f,
-                    sweepAngle = 180f,
-                    useCenter = false,
-                    style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = ProgressActive,
-                    startAngle = 0f,
-                    sweepAngle = 180f * animatedProgress,
-                    useCenter = false,
-                    style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
-                )
-                // Indicator dot at the end of the active stroke
-                val angleInDegrees = 0f + (180f * animatedProgress)
-                val angleInRadians = Math.toRadians(angleInDegrees.toDouble())
-                val radius = size.width / 2
-                val dotX = size.width / 2f + (radius * kotlin.math.cos(angleInRadians)).toFloat()
-                val dotY = size.height / 2f + (radius * kotlin.math.sin(angleInRadians)).toFloat()
-                
-                drawCircle(
-                    color = Color.White,
-                    radius = 20.dp.toPx(),
-                    center = Offset(dotX, dotY)
-                )
-                drawCircle(
-                    color = OrangePrimary,
-                    radius = 14.dp.toPx(),
-                    center = Offset(dotX, dotY)
-                )
-            }
-
-            // Time + State Text at top center (z-index above egg image)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 4.dp)
-                    .zIndex(2f)
-            ) {
-                Text(
-                    text = formatTime(remTime),
-                    fontSize = 64.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = NunitoFontFamily,
-                    color = TextDarkGray
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(targetPreset.titleResId),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = NunitoFontFamily,
-                    color = TextLightGray
-                )
-            }
-
-            // Big Egg Image centered
-            val imageRes = getImageResForPreset(displayImagePreset)
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = "Egg state",
-                modifier = Modifier
-                    .fillMaxWidth(0.7f)
-                    .align(Alignment.Center)
-                    .offset(y = 24.dp)
-                    .aspectRatio(1.0f),
-                contentScale = ContentScale.Fit
-            )
-
-            // Play / Pause Button - centered on egg
-            val isPlaying = timerState is TimerState.Running
-            val buttonBgAlpha = if (isPlaying) 0f else 0.5f
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 24.dp)
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(OrangePrimary.copy(alpha = buttonBgAlpha))
-                    .clickable {
-                        handlePlayPauseClick(viewModel, timerState, selectedPreset, context)
-                    }
-                    .zIndex(3f),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isPlaying) {
-                    // Nothing here - making Pause fully transparent and invisible
-                } else if (timerState is TimerState.Finished) {
-                     Icon(painterResource(android.R.drawable.ic_popup_sync), contentDescription = "Reset", tint = Color.White, modifier = Modifier.size(40.dp))
-                } else {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(56.dp))
-                }
-            }
-        }
+        // ── 1. HEADER ──
+        HeaderBar(
+            soundEnabled = soundEnabled,
+            onSoundToggle = { viewModel.toggleSound(!soundEnabled) }
+        )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Controls
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.hint_boil_time),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    color = TextDarkGray,
-                    fontWeight = FontWeight.Medium
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp, start = 8.dp, end = 8.dp)
-            )
+        // ── 2. HERO TIMER BLOCK ──
+        HeroTimerBlock(
+            remTime = remTime,
+            totalTime = totalTime,
+            currentProgress = currentProgress,
+            targetPreset = targetPreset,
+            displayImagePreset = displayImagePreset,
+            timerState = timerState,
+            viewModel = viewModel,
+            selectedPreset = selectedPreset,
+            context = context
+        )
 
-            Text("Степень варки", color = TextDarkGray, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
-            CustomScrollableSegmentedControl(
-                items = BoilPreset.entries.filter { it != BoilPreset.RAW },
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ── 3. INFO HINT ──
+        InfoHint()
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // ── 4. PARAMETER CONTROLS ──
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+            // Степень варки
+            SectionHeader("Степень варки")
+            Spacer(modifier = Modifier.height(8.dp))
+            SegmentedControl(
+                items = listOf(BoilPreset.SOFT, BoilPreset.MEDIUM_SOFT, BoilPreset.HARD),
                 selectedItem = selectedPreset,
-                onItemSelection = { 
+                onItemSelection = {
                     selectedPreset = it
                     if (!isIdle) viewModel.resetTimer()
                 },
                 itemToString = { stringResource(it.titleResId) }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Text("Категория яйца", color = TextDarkGray, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
-            CustomSegmentedControl(
+            // Категория яйца
+            SectionHeader("Категория яйца")
+            Spacer(modifier = Modifier.height(8.dp))
+            SegmentedControl(
                 items = EggSize.entries,
                 selectedItem = eggSize,
-                onItemSelection = { 
+                onItemSelection = {
                     viewModel.setSize(it)
                     if (!isIdle) viewModel.resetTimer()
                 },
                 itemToString = {
-                    when(it) {
+                    when (it) {
                         EggSize.CB -> "СВ"
                         EggSize.C0 -> "С0"
                         EggSize.C1 -> "С1"
@@ -328,29 +172,468 @@ fun MainScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Text("Температура", color = TextDarkGray, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
-            CustomSegmentedControl(
+            // Температура
+            SectionHeader("Температура")
+            Spacer(modifier = Modifier.height(8.dp))
+            SegmentedControl(
                 items = EggTemperature.entries,
                 selectedItem = temp,
-                onItemSelection = { 
+                onItemSelection = {
                     viewModel.setTemperature(it)
                     if (!isIdle) viewModel.resetTimer()
                 },
                 itemToString = {
-                    when(it) {
-                        EggTemperature.FRIDGE -> "Из холодильника 8°C"
+                    when (it) {
                         EggTemperature.ROOM -> "Комнатная"
+                        EggTemperature.FRIDGE -> "Из холодильника ~8°C"
                     }
                 }
             )
         }
     }
+
+    // ── CONFETTI OVERLAY ──
+    if (isFinished) {
+        ConfettiOverlay()
+    }
+    } // end Box
 }
 
-fun handlePlayPauseClick(viewModel: MainViewModel, timerState: TimerState, selectedPreset: BoilPreset, context: android.content.Context) {
-    when(timerState) {
+// ──────────────────────────────────────────────
+// Header Bar
+// ──────────────────────────────────────────────
+
+@Composable
+private fun HeaderBar(
+    soundEnabled: Boolean,
+    onSoundToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Small egg icon
+            Image(
+                painter = painterResource(id = R.drawable.logo_emp),
+                contentDescription = "Logo",
+                modifier = Modifier.size(40.dp),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "ЯйцеТаймер",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = NunitoFontFamily,
+                color = TextDarkGray,
+                letterSpacing = (-0.5).sp
+            )
+        }
+
+        // Sound toggle button
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .shadow(elevation = 4.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(Color.White)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = true, radius = 20.dp),
+                    onClick = onSoundToggle
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = if (soundEnabled) painterResource(R.drawable.ic_volume_up) else painterResource(R.drawable.ic_volume_off),
+                contentDescription = if (soundEnabled) "Sound On" else "Sound Off",
+                tint = if (soundEnabled) OrangePrimary else TextLightGray,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+// ──────────────────────────────────────────────
+// Hero Timer Block
+// ──────────────────────────────────────────────
+
+@Composable
+private fun HeroTimerBlock(
+    remTime: Int,
+    totalTime: Int,
+    currentProgress: Float,
+    targetPreset: BoilPreset,
+    displayImagePreset: BoilPreset,
+    timerState: TimerState,
+    viewModel: MainViewModel,
+    selectedPreset: BoilPreset,
+    context: android.content.Context
+) {
+    val progress = if (totalTime > 0) remTime.toFloat() / totalTime else 1f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(800, easing = LinearOutSlowInEasing),
+        label = "progress"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .aspectRatio(1f),
+        contentAlignment = Alignment.Center
+    ) {
+        // ── Soft circular background ──
+        Box(
+            modifier = Modifier
+                .fillMaxSize(0.92f)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = CircleShape,
+                    spotColor = OrangePrimary.copy(alpha = 0.15f),
+                    ambientColor = Color(0x0D000000)
+                )
+                .clip(CircleShape)
+                .background(HeroCircleBackground)
+        )
+
+        // ── Bottom arc progress ──
+        val arcStartAngle = 30f
+        val arcSweepAngle = 120f
+
+        Canvas(modifier = Modifier.fillMaxSize(0.92f)) {
+            val strokeWidth = 10.dp.toPx()
+            val arcPadding = strokeWidth / 2 + 4.dp.toPx()
+
+            // Track
+            drawArc(
+                color = ProgressTrack,
+                startAngle = arcStartAngle,
+                sweepAngle = arcSweepAngle,
+                useCenter = false,
+                topLeft = Offset(arcPadding, arcPadding),
+                size = androidx.compose.ui.geometry.Size(
+                    size.width - arcPadding * 2,
+                    size.height - arcPadding * 2
+                ),
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+
+            // Active
+            drawArc(
+                color = ProgressActive,
+                startAngle = arcStartAngle,
+                sweepAngle = arcSweepAngle * animatedProgress,
+                useCenter = false,
+                topLeft = Offset(arcPadding, arcPadding),
+                size = androidx.compose.ui.geometry.Size(
+                    size.width - arcPadding * 2,
+                    size.height - arcPadding * 2
+                ),
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+
+            // Dot indicator on arc
+            val dotAngle = arcStartAngle + arcSweepAngle * animatedProgress
+            val dotAngleRad = Math.toRadians(dotAngle.toDouble())
+            val arcRadius = (size.width - arcPadding * 2) / 2f
+            val cx = size.width / 2f + arcRadius * kotlin.math.cos(dotAngleRad).toFloat()
+            val cy = size.height / 2f + arcRadius * kotlin.math.sin(dotAngleRad).toFloat()
+
+            drawCircle(
+                color = Color.White,
+                radius = 14.dp.toPx(),
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = OrangePrimary,
+                radius = 9.dp.toPx(),
+                center = Offset(cx, cy)
+            )
+        }
+
+        // ── Time display ──
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 4.dp)
+                .zIndex(2f)
+        ) {
+            Text(
+                text = formatTime(remTime),
+                fontSize = 52.sp,
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = NunitoFontFamily,
+                color = TextDarkGray,
+                letterSpacing = 1.sp
+            )
+            Text(
+                text = stringResource(targetPreset.titleResId),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = NunitoFontFamily,
+                color = TextMediumGray
+            )
+        }
+
+        // ── Large egg image ──
+        val imageRes = getImageResForPreset(displayImagePreset)
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription = "Egg state",
+            modifier = Modifier
+                .fillMaxWidth(1f)
+                .align(Alignment.Center)
+                .offset(y = 16.dp)
+                .aspectRatio(1f),
+            contentScale = ContentScale.Fit
+        )
+
+        // ── Play / Pause / Reset button — centered on egg ──
+        val isPlaying = timerState is TimerState.Running
+        val isFinished = timerState is TimerState.Finished
+        val isPaused = timerState is TimerState.Paused
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .offset(y = 16.dp)
+                .zIndex(5f)
+        ) {
+            val buttonSize = 144.dp
+
+            Box(
+                modifier = Modifier
+                    .size(buttonSize)
+                    .clip(CircleShape)
+                    .background(Color.Transparent)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            handlePlayPauseClick(viewModel, timerState, selectedPreset, context)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isFinished -> {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Reset",
+                            tint = OrangePrimary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
+                    isPlaying -> {
+                        // Fully transparent — no visible pause icon
+                    }
+                    isPaused -> {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Resume",
+                            tint = Color.White.copy(alpha = 0.5f),
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                    else -> {
+                        // Idle — semi-transparent play triangle
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = OrangePrimary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ──────────────────────────────────────────────
+// Info Hint
+// ──────────────────────────────────────────────
+
+@Composable
+private fun InfoHint() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_info),
+            contentDescription = "Info",
+            tint = TextLightGray,
+            modifier = Modifier
+                .size(16.dp)
+                .offset(y = 2.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "Яйца из холодильника кладите\nв холодную воду",
+            fontSize = 13.sp,
+            fontFamily = NunitoFontFamily,
+            fontWeight = FontWeight.Normal,
+            color = TextMediumGray,
+            textAlign = TextAlign.Center,
+            lineHeight = 18.sp
+        )
+    }
+}
+
+// ──────────────────────────────────────────────
+// Section Header
+// ──────────────────────────────────────────────
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = NunitoFontFamily,
+        color = TextDarkGray
+    )
+}
+
+// ──────────────────────────────────────────────
+// Segmented Control (fixed width)
+// ──────────────────────────────────────────────
+
+@Composable
+fun <T> SegmentedControl(
+    items: List<T>,
+    selectedItem: T,
+    onItemSelection: (T) -> Unit,
+    itemToString: @Composable (T) -> String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(SegmentBackground)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEach { item ->
+            val isSelected = item == selectedItem
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .shadow(elevation = 2.dp, shape = RoundedCornerShape(12.dp))
+                                .background(OrangePrimary)
+                        } else {
+                            Modifier.background(Color.Transparent)
+                        }
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = true),
+                        onClick = { onItemSelection(item) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = itemToString(item),
+                    color = if (isSelected) Color.White else TextMediumGray,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontFamily = NunitoFontFamily,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+// ──────────────────────────────────────────────
+// Scrollable Segmented Control
+// ──────────────────────────────────────────────
+
+@Composable
+fun <T> ScrollableSegmentedControl(
+    items: List<T>,
+    selectedItem: T,
+    onItemSelection: (T) -> Unit,
+    itemToString: @Composable (T) -> String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .height(48.dp)
+            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(SegmentBackground)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEach { item ->
+            val isSelected = item == selectedItem
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .shadow(elevation = 2.dp, shape = RoundedCornerShape(12.dp))
+                                .background(OrangePrimary)
+                        } else {
+                            Modifier.background(Color.Transparent)
+                        }
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = true),
+                        onClick = { onItemSelection(item) }
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = itemToString(item),
+                    color = if (isSelected) Color.White else TextMediumGray,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontFamily = NunitoFontFamily,
+                    fontSize = 14.sp
+                )
+            }
+        }
+    }
+}
+
+// ──────────────────────────────────────────────
+// Utility Functions
+// ──────────────────────────────────────────────
+
+fun handlePlayPauseClick(
+    viewModel: MainViewModel,
+    timerState: TimerState,
+    selectedPreset: BoilPreset,
+    context: android.content.Context
+) {
+    when (timerState) {
         is TimerState.Idle -> {
             val intent = Intent(context, TimerService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -370,87 +653,6 @@ fun handlePlayPauseClick(viewModel: MainViewModel, timerState: TimerState, selec
     }
 }
 
-@Composable
-fun <T> CustomSegmentedControl(
-    items: List<T>,
-    selectedItem: T,
-    onItemSelection: (T) -> Unit,
-    itemToString: @Composable (T) -> String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .shadow(elevation = 2.dp, shape = RoundedCornerShape(24.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        items.forEach { item ->
-            val isSelected = item == selectedItem
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (isSelected) OrangePrimary else Color.Transparent)
-                    .clickable { onItemSelection(item) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = itemToString(item),
-                    color = if (isSelected) Color.White else TextDarkGray,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun <T> CustomScrollableSegmentedControl(
-    items: List<T>,
-    selectedItem: T,
-    onItemSelection: (T) -> Unit,
-    itemToString: @Composable (T) -> String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .shadow(elevation = 2.dp, shape = RoundedCornerShape(24.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        items.forEach { item ->
-            val isSelected = item == selectedItem
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (isSelected) OrangePrimary else Color.Transparent)
-                    .clickable { onItemSelection(item) }
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = itemToString(item),
-                    color = if (isSelected) Color.White else TextDarkGray,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 14.sp
-                )
-            }
-        }
-    }
-}
-
 fun formatTime(totalSeconds: Int): String {
     val m = totalSeconds / 60
     val s = totalSeconds % 60
@@ -458,7 +660,7 @@ fun formatTime(totalSeconds: Int): String {
 }
 
 fun getImageResForPreset(preset: BoilPreset): Int {
-    return when(preset) {
+    return when (preset) {
         BoilPreset.RAW -> R.drawable.egg_step_0
         BoilPreset.VERY_SOFT -> R.drawable.egg_step_1
         BoilPreset.SOFT -> R.drawable.egg_step_2
@@ -483,15 +685,133 @@ fun getCurrentStateForProgress(progress: Float, targetPreset: BoilPreset): BoilP
         BoilPreset.HARD,
         BoilPreset.OVERCOOKED
     )
-    
+
     val targetIndex = presetsInOrder.indexOf(targetPreset)
     if (targetIndex <= 0) return BoilPreset.RAW
-    
+
     val safeProgress = progress.coerceIn(0f, 1f)
     if (safeProgress >= 1f) return targetPreset
-    
+
     val segmentCount = targetIndex.toFloat()
     val currentIndex = kotlin.math.floor(safeProgress * segmentCount).toInt()
-    
+
     return presetsInOrder.getOrElse(currentIndex) { targetPreset }
+}
+
+// ──────────────────────────────────────────────
+// Confetti Celebration Animation
+// ──────────────────────────────────────────────
+
+private data class ConfettiParticle(
+    var x: Float,
+    var y: Float,
+    val velocityX: Float,
+    var velocityY: Float,
+    val rotation: Float,
+    val rotationSpeed: Float,
+    val size: Float,
+    val color: Color,
+    val shape: Int, // 0 = rect, 1 = circle, 2 = thin rect
+    var alpha: Float = 1f,
+    var currentRotation: Float = 0f
+)
+
+@Composable
+private fun ConfettiOverlay() {
+    val confettiColors = remember {
+        listOf(
+            Color(0xFFFF8A00), // orange
+            Color(0xFFFFB74D), // light orange
+            Color(0xFFFFD54F), // gold
+            Color(0xFFFF7043), // coral
+            Color(0xFFFFAB91), // peach
+            Color(0xFFFFCC80), // apricot
+            Color(0xFFFFF176), // yellow
+            Color(0xFFFF5722), // deep orange
+        )
+    }
+
+    val particles = remember {
+        val random = java.util.Random()
+        List(80) {
+            ConfettiParticle(
+                x = random.nextFloat(),
+                y = -random.nextFloat() * 0.3f - 0.05f,
+                velocityX = (random.nextFloat() - 0.5f) * 0.008f,
+                velocityY = random.nextFloat() * 0.004f + 0.003f,
+                rotation = random.nextFloat() * 360f,
+                rotationSpeed = (random.nextFloat() - 0.5f) * 8f,
+                size = random.nextFloat() * 10f + 4f,
+                color = confettiColors[random.nextInt(confettiColors.size)],
+                shape = random.nextInt(3)
+            )
+        }
+    }
+
+    val animationProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        animationProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 3500, easing = LinearEasing)
+        )
+    }
+
+    val progress by animationProgress.asState()
+
+    // Update particles each frame
+    LaunchedEffect(progress) {
+        particles.forEach { p ->
+            p.y += p.velocityY
+            p.x += p.velocityX
+            p.velocityY += 0.0002f // gravity
+            p.currentRotation += p.rotationSpeed
+            p.alpha = (1f - (progress * 0.8f)).coerceIn(0f, 1f)
+        }
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(100f)
+    ) {
+        particles.forEach { p ->
+            if (p.alpha > 0.01f) {
+                val px = p.x * size.width
+                val py = p.y * size.height
+
+                val rotationRad = Math.toRadians(p.currentRotation.toDouble())
+
+                drawContext.canvas.save()
+                drawContext.canvas.translate(px, py)
+
+                val particleColor = p.color.copy(alpha = p.alpha)
+
+                when (p.shape) {
+                    0 -> { // Rectangle
+                        drawRect(
+                            color = particleColor,
+                            topLeft = Offset(-p.size / 2, -p.size / 4),
+                            size = androidx.compose.ui.geometry.Size(p.size, p.size / 2)
+                        )
+                    }
+                    1 -> { // Circle
+                        drawCircle(
+                            color = particleColor,
+                            radius = p.size / 2
+                        )
+                    }
+                    2 -> { // Thin strip
+                        drawRect(
+                            color = particleColor,
+                            topLeft = Offset(-p.size / 6, -p.size / 2),
+                            size = androidx.compose.ui.geometry.Size(p.size / 3, p.size)
+                        )
+                    }
+                }
+
+                drawContext.canvas.restore()
+            }
+        }
+    }
 }

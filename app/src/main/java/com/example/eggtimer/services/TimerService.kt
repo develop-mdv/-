@@ -43,8 +43,10 @@ class TimerService : Service() {
         
         mediaPlayerRunning = MediaPlayer.create(this, R.raw.timer_kitchen)
         mediaPlayerRunning?.isLooping = true
+        mediaPlayerRunning?.setVolume(1.0f, 1.0f)
         
         mediaPlayerDone = MediaPlayer.create(this, R.raw.timer_done)
+        mediaPlayerDone?.setVolume(1.0f, 1.0f)
 
         observeTimerState()
     }
@@ -64,41 +66,56 @@ class TimerService : Service() {
 
     private fun observeTimerState() {
         serviceScope.launch {
-            timerManager.timerState.collect { state ->
-                val pendingIntent = getPendingIntent()
-                val presetName = timerManager.currentPreset.value?.let { getString(it.titleResId) } ?: ""
-                
-                when (state) {
-                    is TimerState.Running -> {
-                        val soundEnabled = settingsRepository.isSoundEnabled.first()
-                        if (soundEnabled && mediaPlayerRunning?.isPlaying == false) {
-                            mediaPlayerRunning?.start()
-                        } else if (!soundEnabled && mediaPlayerRunning?.isPlaying == true) {
-                            mediaPlayerRunning?.pause()
+            try {
+                timerManager.timerState.collect { state ->
+                    try {
+                        val pendingIntent = getPendingIntent()
+                        val presetName = timerManager.currentPreset.value?.let { getString(it.titleResId) } ?: ""
+
+                        when (state) {
+                            is TimerState.Running -> {
+                                val soundEnabled = settingsRepository.isSoundEnabled.first()
+                                if (soundEnabled && mediaPlayerRunning?.isPlaying == false) {
+                                    mediaPlayerRunning?.start()
+                                } else if (!soundEnabled && mediaPlayerRunning?.isPlaying == true) {
+                                    mediaPlayerRunning?.pause()
+                                }
+                                val timeStr = formatTime(state.timeRemainingSeconds)
+                                notificationHelper.updateNotification(timeStr, presetName, pendingIntent)
+                            }
+                            is TimerState.Paused -> {
+                                mediaPlayerRunning?.pause()
+                                val timeStr = formatTime(state.timeRemainingSeconds)
+                                notificationHelper.updateNotification(timeStr, "Пауза - $presetName", pendingIntent)
+                            }
+                            is TimerState.Finished -> {
+                                try {
+                                    mediaPlayerRunning?.pause()
+                                } catch (_: Exception) {}
+                                try {
+                                    val soundEnabled = settingsRepository.isSoundEnabled.first()
+                                    if (soundEnabled) {
+                                        mediaPlayerDone?.seekTo(0)
+                                        mediaPlayerDone?.start()
+                                        vibrateOnce()
+                                    }
+                                } catch (_: Exception) {}
+                                notificationHelper.updateNotification("00:00", "\uD83C\uDF89 $presetName готов!", pendingIntent)
+                            }
+                            is TimerState.Idle -> {
+                                try {
+                                    mediaPlayerRunning?.pause()
+                                } catch (_: Exception) {}
+                                notificationHelper.cancelNotification()
+                                stopSelf()
+                            }
                         }
-                        val timeStr = formatTime(state.timeRemainingSeconds)
-                        notificationHelper.updateNotification(timeStr, presetName, pendingIntent)
-                    }
-                    is TimerState.Paused -> {
-                        mediaPlayerRunning?.pause()
-                        val timeStr = formatTime(state.timeRemainingSeconds)
-                        notificationHelper.updateNotification(timeStr, "Пауза - $presetName", pendingIntent)
-                    }
-                    is TimerState.Finished -> {
-                        mediaPlayerRunning?.pause()
-                        val soundEnabled = settingsRepository.isSoundEnabled.first()
-                        if (soundEnabled) {
-                            mediaPlayerDone?.seekTo(0)
-                            mediaPlayerDone?.start()
-                            vibrateOnce()
-                        }
-                        notificationHelper.updateNotification("00:00", "Время вышло! $presetName готов", pendingIntent)
-                    }
-                    is TimerState.Idle -> {
-                        notificationHelper.cancelNotification()
-                        stopSelf()
+                    } catch (e: Exception) {
+                        android.util.Log.e("TimerService", "Error in state handler: ${e.message}", e)
                     }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("TimerService", "Error in observer: ${e.message}", e)
             }
         }
     }
