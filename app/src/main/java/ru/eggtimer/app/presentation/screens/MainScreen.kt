@@ -47,6 +47,13 @@ import ru.eggtimer.app.presentation.MainViewModel
 import ru.eggtimer.app.services.TimerService
 import ru.eggtimer.app.ui.theme.*
 
+internal val boilPresetSelectionItems = listOf(
+    BoilPreset.SOFT,
+    BoilPreset.MEDIUM_SOFT,
+    BoilPreset.MEDIUM,
+    BoilPreset.HARD
+)
+
 // ──────────────────────────────────────────────
 // Main Screen
 // ──────────────────────────────────────────────
@@ -139,8 +146,8 @@ fun MainScreen(
             // Степень варки
             SectionHeader("Степень варки")
             Spacer(modifier = Modifier.height(8.dp))
-            SegmentedControl(
-                items = listOf(BoilPreset.SOFT, BoilPreset.MEDIUM_SOFT, BoilPreset.HARD),
+            SegmentedGridControl(
+                items = boilPresetSelectionItems,
                 selectedItem = selectedPreset,
                 onItemSelection = {
                     viewModel.setPreset(it)
@@ -561,6 +568,79 @@ fun <T> SegmentedControl(
                     maxLines = 1,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun <T> SegmentedGridControl(
+    items: List<T>,
+    selectedItem: T,
+    onItemSelection: (T) -> Unit,
+    itemToString: @Composable (T) -> String,
+    columns: Int = 2
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(SegmentBackground)
+            .padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.chunked(columns).forEach { rowItems ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                rowItems.forEach { item ->
+                    val isSelected = item == selectedItem
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .shadow(elevation = 2.dp, shape = RoundedCornerShape(12.dp))
+                                        .background(OrangePrimary)
+                                } else {
+                                    Modifier.background(Color.Transparent)
+                                }
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = true),
+                                onClick = { onItemSelection(item) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = itemToString(item),
+                            color = if (isSelected) Color.White else TextMediumGray,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontFamily = NunitoFontFamily,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 15.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                    }
+                }
+
+                repeat(columns - rowItems.size) {
+                    Spacer(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
     }

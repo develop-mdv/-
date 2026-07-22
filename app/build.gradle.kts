@@ -14,8 +14,8 @@ android {
     defaultConfig {
         applicationId = "ru.eggtimer.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
+        targetSdk = 36
+        versionCode = 5
         versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
